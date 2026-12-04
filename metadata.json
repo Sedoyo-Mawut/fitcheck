@@ -1,0 +1,8 @@
+{
+  "name": "VirtualFit",
+  "description": "Spatial 3D virtual try-on hero with frosted-glass garment arc and visionOS aesthetic.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

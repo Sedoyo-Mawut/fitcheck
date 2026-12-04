@@ -1,0 +1,1882 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VirtualFit: Spatial Try-On</title>
+    <meta name="description" content="Spatial 3D virtual try-on hero with frosted-glass garment arc and visionOS aesthetic." />
+    <meta property="og:title" content="VirtualFit: Spatial Try-On" />
+    <meta property="og:description" content="Spatial 3D virtual try-on hero with frosted-glass garment arc and visionOS aesthetic." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ease: cubic-bezier(.2,.8,.2,1);
+        --sans: "Inter", system-ui, -apple-system, sans-serif;
+        --MH: min(78vh, 62vw);
+        --CW: 220px;
+        --room: url("https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261104_080623_c94c85a3-23d5-4a0c-afff-41be1b5b8191.png&w=2400&q=85");
+        --model: url("https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261104_080717_e02cb856-b812-4c9b-9b86-8a741c7f65eb.png&w=2688&q=85");
+        --garm: url("https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261104_080719_f5a4cca2-cf42-4957-ab3b-ddec34d2b71a.png&w=2048&q=85");
+      }
+      @media (max-width: 767px) {
+        :root {
+          --MH: min(62vh, 128vw);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html, body {
+        height: 100%;
+      }
+      body {
+        background: #e9e4dc;
+        color: #fff;
+        font-family: var(--sans);
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        outline: none;
+        cursor: pointer;
+      }
+
+      @media (pointer: fine) {
+        html, body, button {
+          cursor: none;
+        }
+      }
+
+      /* 1. Room */
+      .room {
+        position: fixed;
+        inset: -3%;
+        background-image: var(--room);
+        background-position: center;
+        background-size: cover;
+        filter: blur(2.5px) saturate(1.05);
+        transform: scale(1.08);
+        z-index: 0;
+        pointer-events: none;
+        will-change: transform;
+      }
+      .room::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(70% 60% at 50% 45%, rgba(255,252,246,.10), rgba(40,30,20,.16));
+        pointer-events: none;
+      }
+
+      /* 2. Ghost word FIT */
+      .ghost {
+        position: fixed;
+        z-index: 2;
+        left: 50%;
+        top: calc(50% - var(--MH) * .42);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        pointer-events: none;
+        font-family: var(--sans);
+        font-weight: 900;
+        font-size: calc(var(--MH) * .42);
+        line-height: .8;
+        letter-spacing: -.04em;
+        color: rgba(255,255,255,.3);
+        -webkit-text-stroke: 1px rgba(255,255,255,.35);
+        text-shadow: 0 1px 0 rgba(255,255,255,.35);
+        transform: translate(-50%, 0);
+        will-change: transform;
+      }
+      .ghost span {
+        display: inline-block;
+        will-change: transform;
+      }
+
+      /* 3. Glass Material */
+      .glass {
+        background: linear-gradient(155deg, rgba(250,248,245,.30), rgba(150,144,136,.20) 48%, rgba(205,200,192,.24));
+        backdrop-filter: blur(22px) saturate(1.5);
+        -webkit-backdrop-filter: blur(22px) saturate(1.5);
+        border: 1px solid rgba(255,255,255,.5);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.12), 0 20px 50px -24px rgba(40,30,20,.45);
+      }
+
+      /* 4. Tabs */
+      .tabs {
+        position: fixed;
+        left: 50%;
+        top: 4.2vh;
+        transform: translateX(-50%);
+        z-index: 30;
+        padding: 5px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .tab-pill {
+        position: absolute;
+        top: 5px;
+        left: 0;
+        height: 38px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.92);
+        box-shadow: 0 4px 14px -6px rgba(0,0,0,.3);
+        z-index: 0;
+        pointer-events: none;
+        transition: transform .6s var(--ease), width .6s var(--ease);
+      }
+      .tabs button {
+        height: 38px;
+        padding: 0 22px;
+        font-weight: 500;
+        font-size: 14px;
+        color: rgba(30,30,32,.72);
+        position: relative;
+        z-index: 1;
+        border-radius: 999px;
+        white-space: nowrap;
+        transition: color .3s var(--ease);
+      }
+      .tabs button.active {
+        color: #111;
+      }
+
+      /* 5. Rail */
+      .rail {
+        position: fixed;
+        left: max(18px, 1.8vw);
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 30;
+        padding: 8px;
+        border-radius: 999px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .rail button {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(30,30,32,.8);
+        transition: background .3s var(--ease), color .3s var(--ease);
+      }
+      .rail button:hover {
+        background: rgba(255,255,255,.35);
+      }
+      .rail button.active {
+        background: rgba(255,255,255,.9);
+        color: #111;
+        box-shadow: 0 2px 8px rgba(0,0,0,.15);
+      }
+      .fav-badge {
+        position: absolute;
+        top: -1px;
+        right: -1px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: #ff335c;
+        color: #fff;
+        font-family: var(--sans);
+        font-size: 9px;
+        font-weight: 700;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        border: 1.5px solid rgba(255, 255, 255, 0.95);
+        box-shadow: 0 2px 6px rgba(0,0,0,.25);
+        pointer-events: none;
+      }
+      .fav-badge.show {
+        display: flex;
+      }
+      .rail-fav.active svg {
+        fill: #ff335c;
+        stroke: #ff335c;
+      }
+
+      /* 6. Stage & Cards */
+
+      .stage {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        touch-action: pan-y;
+        overflow: hidden;
+      }
+      .arc {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+      }
+      .card {
+        position: absolute;
+        width: var(--CW);
+        height: calc(var(--CW) * 1.42);
+        left: calc(var(--CW) * -0.5);
+        top: calc(var(--CW) * 1.42 * -0.5);
+        border-radius: 22px;
+        overflow: hidden;
+        will-change: transform, opacity, filter;
+        cursor: pointer;
+      }
+      .card .g {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        top: 5%;
+        height: 66%;
+        background-image: var(--garm);
+        background-size: 320% 212.5%;
+        background-repeat: no-repeat;
+        filter: drop-shadow(0 14px 14px rgba(40,30,20,.22));
+        pointer-events: none;
+      }
+      .card-fav-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        z-index: 6;
+        cursor: pointer;
+        transition: transform .2s var(--ease), background .2s, color .2s, border-color .2s;
+        box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.2);
+      }
+      .card-fav-btn:hover {
+        background: rgba(255, 255, 255, 0.5);
+        transform: scale(1.12);
+      }
+      .card-fav-btn:active {
+        transform: scale(0.9);
+      }
+      .card-fav-btn.is-fav {
+        background: rgba(255, 255, 255, 0.95);
+        color: #ff335c;
+        border-color: #fff;
+        box-shadow: 0 4px 14px rgba(255, 51, 92, 0.4);
+      }
+      .card-fav-btn.is-fav svg {
+        fill: #ff335c;
+        stroke: #ff335c;
+      }
+      .card .name {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 17%;
+        text-align: center;
+        font-family: var(--sans);
+        font-weight: 500;
+        font-size: calc(var(--CW) * .068);
+        color: #fff;
+        text-shadow: 0 1px 8px rgba(0,0,0,.18);
+        pointer-events: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 0 8px;
+      }
+      .card .price {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 7%;
+        text-align: center;
+        font-family: var(--sans);
+        font-weight: 700;
+        font-size: calc(var(--CW) * .095);
+        color: #fff;
+        text-shadow: 0 1px 8px rgba(0,0,0,.18);
+        pointer-events: none;
+      }
+      .sheen {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.5) 50%, transparent 60%);
+        transform: translateX(-160%);
+      }
+
+      /* 7. Model */
+      .model {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 0;
+        height: var(--MH);
+        aspect-ratio: 524 / 1360;
+        z-index: 50;
+        pointer-events: none;
+        overflow: visible;
+      }
+      #mCur {
+        position: absolute;
+        inset: 0;
+        background-image: var(--model);
+        background-size: 513% 111.76%;
+        background-position-y: 100%;
+        background-repeat: no-repeat;
+        opacity: 0;
+      }
+      #mNext {
+        position: absolute;
+        inset: 0;
+        background-image: var(--model);
+        background-size: 513% 111.76%;
+        background-position-y: 100%;
+        background-repeat: no-repeat;
+        clip-path: inset(0 0 100% 0);
+        -webkit-clip-path: inset(0 0 100% 0);
+        transform-origin: bottom center;
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(0deg, transparent 0 5px, rgba(255,255,255,.22) 5px 6px);
+        mix-blend-mode: screen;
+        clip-path: inset(0 0 100% 0);
+        -webkit-clip-path: inset(0 0 100% 0);
+        pointer-events: none;
+      }
+      .scan {
+        position: absolute;
+        left: -14%;
+        width: 128%;
+        height: 2px;
+        top: 0%;
+        background: linear-gradient(to right, transparent, #fff 18%, #fff 82%, transparent);
+        box-shadow: 0 0 18px 4px rgba(255,255,255,.75), 0 0 60px 10px rgba(190,225,255,.45);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .scan::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 2px;
+        height: calc(var(--MH) * .12);
+        background: linear-gradient(to top, rgba(220,238,255,.32), transparent);
+        pointer-events: none;
+      }
+
+      /* 8. Arrows */
+      .arrow {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 30;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform .2s var(--ease), background .3s;
+      }
+      .arrow:hover {
+        background: rgba(255,255,255,.4);
+      }
+      .arrow:active {
+        transform: translateY(-50%) scale(0.92);
+      }
+      .arrow-left {
+        left: calc(max(18px, 1.8vw) + 76px);
+      }
+      .arrow-right {
+        right: max(18px, 1.8vw);
+      }
+
+      /* 9. Buy Card */
+      .buy {
+        position: fixed;
+        left: 50%;
+        bottom: 4.6vh;
+        transform: translateX(-50%);
+        z-index: 60;
+        width: min(640px, calc(100vw - 32px));
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 12px 22px 12px 12px;
+        border-radius: 24px;
+        color: #fff;
+        text-shadow: 0 1px 6px rgba(0,0,0,.18);
+      }
+      .buy .thumb {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+        background: rgba(255,255,255,.3);
+        position: relative;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .buy .thumb-img {
+        position: absolute;
+        inset: 6px;
+        background-image: var(--garm);
+        background-size: 320% 212.5%;
+        background-repeat: no-repeat;
+        will-change: transform;
+      }
+      .buy .info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .buy .name-ln {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .buy .price-ln {
+        font-size: 14px;
+        font-weight: 500;
+        opacity: .9;
+      }
+      .ln {
+        height: 1.15em;
+        line-height: 1.15em;
+        overflow: hidden;
+        position: relative;
+      }
+      .buy .size-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .buy .label {
+        font-size: 12px;
+        font-weight: 500;
+        opacity: .85;
+        line-height: 1.15em;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+      }
+      .chip {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.22);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform .15s var(--ease), background .2s, color .2s;
+      }
+      .chip:active {
+        transform: scale(0.9);
+      }
+      .chip.active {
+        background: #fff;
+        color: #111;
+        text-shadow: none;
+      }
+      .buy .color-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .dots {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-height: 30px;
+      }
+      .dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: transform .2s var(--ease), box-shadow .2s;
+        border: 1px solid rgba(0,0,0,.08);
+      }
+      .dot:active {
+        transform: scale(0.88);
+      }
+      .dot.active {
+        box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 0 4px rgba(0,0,0,.12);
+      }
+      .buy .share-group {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+      }
+      .share-btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.22);
+        color: #fff;
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        box-shadow: 0 4px 14px -6px rgba(0,0,0,.25);
+        transition: transform .15s var(--ease), background .2s, color .2s, border-color .2s;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .share-btn:hover {
+        background: rgba(255, 255, 255, 0.38);
+        border-color: rgba(255, 255, 255, 0.7);
+      }
+      .share-btn:active {
+        transform: scale(0.92);
+      }
+      .share-btn.copied {
+        background: #fff;
+        color: #111;
+        border-color: #fff;
+        text-shadow: none;
+      }
+      .share-btn svg {
+        flex-shrink: 0;
+      }
+
+      /* Favorites Panel */
+      .fav-panel {
+        position: fixed;
+        left: calc(max(18px, 1.8vw) + 64px);
+        top: 50%;
+        transform: translateY(-50%) scale(0.94);
+        width: 360px;
+        max-width: calc(100vw - 32px);
+        max-height: min(580px, 76vh);
+        border-radius: 26px;
+        padding: 18px 20px;
+        z-index: 65;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        opacity: 0;
+        pointer-events: none;
+        transition: transform .35s var(--ease), opacity .35s var(--ease);
+        box-shadow: 0 28px 60px -20px rgba(20, 15, 10, 0.45);
+      }
+      .fav-panel.open {
+        transform: translateY(-50%) scale(1);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .fav-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      }
+      .fav-title-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .fav-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #fff;
+        text-shadow: 0 1px 4px rgba(0,0,0,0.2);
+      }
+      .fav-count {
+        font-size: 12px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.75);
+        background: rgba(255, 255, 255, 0.16);
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .fav-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.8);
+        background: rgba(255, 255, 255, 0.15);
+        transition: background .2s, color .2s, transform .15s;
+        cursor: pointer;
+      }
+      .fav-close:hover {
+        background: rgba(255, 255, 255, 0.35);
+        color: #fff;
+      }
+      .fav-close:active {
+        transform: scale(0.9);
+      }
+      .fav-body {
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-right: 4px;
+        max-height: calc(min(580px, 76vh) - 80px);
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,0.3) transparent;
+      }
+      .fav-body::-webkit-scrollbar {
+        width: 4px;
+      }
+      .fav-body::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 4px;
+      }
+
+      /* Favorites Empty State */
+      .fav-empty {
+        padding: 30px 16px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        color: rgba(255, 255, 255, 0.8);
+      }
+      .fav-empty-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.6);
+      }
+      .fav-empty-text {
+        font-size: 13px;
+        line-height: 1.5;
+        max-width: 230px;
+      }
+
+      /* Liked Item Row */
+      .fav-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        transition: background .2s, transform .2s var(--ease);
+      }
+      .fav-item:hover {
+        background: rgba(255, 255, 255, 0.28);
+      }
+      .fav-item-thumb {
+        width: 46px;
+        height: 46px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.3);
+        position: relative;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .fav-item-img {
+        position: absolute;
+        inset: 4px;
+        background-image: var(--garm);
+        background-size: 320% 212.5%;
+        background-repeat: no-repeat;
+      }
+      .fav-item-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .fav-item-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .fav-item-price {
+        font-size: 13px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.85);
+      }
+      .fav-item-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .fav-try-btn {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: #fff;
+        color: #111;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform .15s, background .2s, color .2s;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      }
+      .fav-try-btn:hover {
+        background: #f0f0f0;
+        transform: scale(1.05);
+      }
+      .fav-try-btn:active {
+        transform: scale(0.92);
+      }
+      .fav-del-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(255, 255, 255, 0.7);
+        cursor: pointer;
+        transition: background .2s, color .2s, transform .15s;
+      }
+      .fav-del-btn:hover {
+        background: rgba(255, 51, 92, 0.25);
+        color: #ff335c;
+      }
+      .fav-del-btn:active {
+        transform: scale(0.9);
+      }
+
+      /* 10. Cursor */
+      .cur {
+        position: fixed;
+        width: 58px;
+        height: 58px;
+        top: 0;
+        left: 0;
+        margin-left: -29px;
+        margin-top: -29px;
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 100;
+        will-change: transform;
+      }
+      .cur-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255,255,255,.95);
+        background: rgba(255,255,255,.14);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        box-shadow: 0 6px 20px -8px rgba(0,0,0,.35);
+        transition: transform .5s var(--ease), background .5s var(--ease), border-color .5s var(--ease);
+        transform-origin: center center;
+        transform: scale(1);
+      }
+      .cur-dot {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin-left: -3px;
+        margin-top: -3px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform .4s var(--ease), opacity .4s var(--ease);
+        pointer-events: none;
+      }
+      .cur-lbl {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(0.6);
+        font-family: var(--sans);
+        font-weight: 700;
+        font-size: 10px;
+        letter-spacing: .12em;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transition: transform .45s var(--ease), opacity .45s var(--ease);
+      }
+      #lblTry {
+        color: #111;
+      }
+      #lblDrag {
+        color: #fff;
+      }
+
+      /* Cursor states */
+      .cur.try .cur-ring {
+        transform: scale(1.5);
+        background: rgba(255,255,255,.92);
+        border-color: rgba(255,255,255,1);
+      }
+      .cur.try .cur-dot {
+        opacity: 0;
+        transform: scale(0.3);
+      }
+      .cur.try #lblTry {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+
+      .cur.drag .cur-ring {
+        transform: scale(1.2);
+        background: rgba(255,255,255,.14);
+      }
+      .cur.drag .cur-dot {
+        opacity: 0;
+        transform: scale(0.3);
+      }
+      .cur.drag #lblDrag {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+
+      .cur.btn .cur-ring {
+        transform: scale(0.6);
+      }
+      .cur.btn .cur-dot {
+        opacity: 1;
+      }
+
+      .cur.down.try .cur-ring {
+        transform: scale(calc(1.5 * 1.05));
+      }
+      .cur.down.drag .cur-ring {
+        transform: scale(calc(1.2 * 1.05));
+      }
+      .cur.down.btn .cur-ring {
+        transform: scale(calc(0.6 * 1.05));
+      }
+      .cur.down:not(.try):not(.drag):not(.btn) .cur-ring {
+        transform: scale(1.05);
+      }
+
+      @media (pointer: coarse) {
+        .cur {
+          display: none !important;
+        }
+      }
+
+      /* Mobile styles */
+      @media (max-width: 767px) {
+        .tabs {
+          top: 2.5vh;
+          max-width: calc(100vw - 32px);
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+        .tabs::-webkit-scrollbar {
+          display: none;
+        }
+        .tab-pill {
+          height: 32px;
+        }
+        .tabs button {
+          height: 32px;
+          padding: 0 13px;
+          font-size: 12px;
+        }
+        .rail {
+          left: 10px;
+          top: auto;
+          bottom: calc(4.6vh + 150px);
+          transform: none;
+          flex-direction: row;
+          padding: 6px;
+          gap: 6px;
+        }
+        .rail button {
+          width: 34px;
+          height: 34px;
+        }
+        .rail button svg {
+          width: 16px;
+          height: 16px;
+        }
+        .arrow {
+          display: none !important;
+        }
+        .buy {
+          flex-wrap: wrap;
+          padding: 12px 16px;
+          gap: 12px 18px;
+          border-radius: 20px;
+        }
+        .buy .info {
+          flex-basis: calc(100% - 86px);
+        }
+        .buy .share-group {
+          margin-left: auto;
+        }
+        .share-btn {
+          height: 30px;
+          padding: 0 12px;
+          font-size: 12px;
+        }
+        .fav-panel {
+          left: 14px;
+          right: 14px;
+          top: auto;
+          bottom: calc(4.6vh + 200px);
+          transform: translateY(15px) scale(0.96);
+          width: auto;
+          max-height: 48vh;
+        }
+        .fav-panel.open {
+          transform: translateY(0) scale(1);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Room Background -->
+    <div class="room" id="room"></div>
+
+    <!-- Ghost FIT -->
+    <div class="ghost" id="ghost">
+      <span id="g0">F</span><span id="g1">I</span><span id="g2">T</span>
+    </div>
+
+    <!-- 3D Arc Stage -->
+    <div class="stage" id="stage">
+      <div class="arc" id="arc"></div>
+    </div>
+
+    <!-- Model -->
+    <div class="model" id="model">
+      <div id="mCur"></div>
+      <div id="mNext"></div>
+      <div class="grid" id="grid"></div>
+      <div class="scan" id="scan"></div>
+    </div>
+
+    <!-- Top Tabs -->
+    <nav class="tabs glass" id="tabs">
+      <div class="tab-pill" id="tabPill"></div>
+      <button class="active" data-idx="0">Tops</button>
+      <button data-idx="1">Bottoms</button>
+      <button data-idx="2">Outerwear</button>
+      <button data-idx="3">Shoes</button>
+      <button data-idx="4">Accessories</button>
+    </nav>
+
+    <!-- Side Tool Rail -->
+    <aside class="rail glass" id="rail">
+      <button class="active" title="Tops" aria-label="Tops">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M16 2l4 4-2 3-3-1v14H9V8L6 9 4 6l4-4h2a3 3 0 0 0 6 0h0z"/>
+        </svg>
+      </button>
+      <button id="railFavBtn" class="rail-fav" title="Favorites" aria-label="Favorites">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+        <span class="fav-badge" id="favBadge">0</span>
+      </button>
+      <button title="Bag" aria-label="Bag">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <path d="M16 10a4 4 0 0 1-8 0"/>
+        </svg>
+      </button>
+      <button title="Calendar" aria-label="Calendar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
+          <line x1="16" x2="16" y1="2" y2="6"/>
+          <line x1="8" x2="8" y1="2" y2="6"/>
+          <line x1="3" x2="21" y1="10" y2="10"/>
+        </svg>
+      </button>
+      <button title="Profile" aria-label="Profile">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M20 21a8 8 0 0 0-16 0"/>
+        </svg>
+      </button>
+    </aside>
+
+    <!-- Favorites View Panel -->
+    <div class="fav-panel glass" id="favPanel" role="dialog" aria-labelledby="favTitle" aria-hidden="true">
+      <div class="fav-header">
+        <div class="fav-title-group">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#ff335c" stroke="#ff335c" stroke-width="2">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          <h2 class="fav-title" id="favTitle">Favorites</h2>
+          <span class="fav-count" id="favCount">0 items</span>
+        </div>
+        <button class="fav-close" id="favClose" aria-label="Close favorites panel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="fav-body" id="favBody"></div>
+    </div>
+
+    <!-- Navigation Arrows -->
+    <button class="arrow arrow-left glass" id="btnPrev" aria-label="Previous item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+    <button class="arrow arrow-right glass" id="btnNext" aria-label="Next item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+
+    <!-- Buy Card -->
+    <div class="buy glass" id="buyCard">
+      <div class="thumb">
+        <div class="thumb-img" id="thumbImg"></div>
+      </div>
+      <div class="info">
+        <div class="ln name-ln" id="nameLn"></div>
+        <div class="ln price-ln" id="priceLn"></div>
+      </div>
+      <div class="size-group">
+        <span class="label">Size</span>
+        <div class="chips" id="sizeChips">
+          <button class="chip" data-size="S">S</button>
+          <button class="chip active" data-size="M">M</button>
+          <button class="chip" data-size="L">L</button>
+          <button class="chip" data-size="XL">XL</button>
+        </div>
+      </div>
+      <div class="color-group">
+        <div class="ln label" id="colorLn"></div>
+        <div class="dots" id="colorDots"></div>
+      </div>
+      <div class="share-group">
+        <button class="share-btn" id="shareBtn" title="Share outfit" aria-label="Share outfit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          <span class="share-text">Share</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 58px VisionOS Glass Cursor -->
+    <div class="cur" id="cur">
+      <div class="cur-ring"></div>
+      <div class="cur-dot"></div>
+      <span class="cur-lbl" id="lblTry">TRY ON</span>
+      <span class="cur-lbl" id="lblDrag">DRAG</span>
+    </div>
+
+    <script>
+      (function() {
+        const ITEMS = [
+          {n:"Basic T-shirt", p:45,  g:[1.14,3.06],  m:.37,   c:[["White","#f4f2ee"],["Ash","#c9c7c2"],["Charcoal","#3b3c3f"],["Navy","#27324d"]]},
+          {n:"Basic Sweater", p:105, g:[49.7,1.39],  m:25.0,  c:[["White","#f6f4ef"],["Oat","#ddd3c2"],["Sage","#b9c2ae"],["Black","#1f1f21"]]},
+          {n:"Linen Shirt",   p:95,  g:[98.2,3.33],  m:49.86, c:[["White","#f7f6f1"],["Sand","#d9ccb4"],["Sky","#bcd0e2"],["Olive","#717556"]]},
+          {n:"Grey Hoodie",   p:110, g:[1.14,93.3],  m:74.77, c:[["Heather","#a9a9a8"],["Bone","#e6e1d6"],["Forest","#33463a"],["Black","#1f1f21"]]},
+          {n:"Ringer Tee",    p:55,  g:[49.7,95.3],  m:99.35, c:[["White / Black","#f4f2ee"],["Cream / Navy","#efe6d3"],["Grey / Red","#c9c7c2"],["White / Green","#e9efe8"]]},
+        ];
+
+        const XS_DESKTOP = [0, .215, .345, .432, .49, .52];
+        const XS_MOBILE  = [0, .36,  .5,   .56,  .6,  .62];
+        const CARD_SEEDS = [0.2, 1.7, 3.1, 4.6, 2.3, 5.2, 0.9, 3.8, 1.2, 4.9];
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // DOM elements
+        const roomEl = document.getElementById('room');
+        const ghostEl = document.getElementById('ghost');
+        const gSpans = [document.getElementById('g0'), document.getElementById('g1'), document.getElementById('g2')];
+        const stageEl = document.getElementById('stage');
+        const arcEl = document.getElementById('arc');
+        const mCur = document.getElementById('mCur');
+        const mNext = document.getElementById('mNext');
+        const grid = document.getElementById('grid');
+        const scan = document.getElementById('scan');
+        const tabsEl = document.getElementById('tabs');
+        const tabPill = document.getElementById('tabPill');
+        const tabBtns = tabsEl.querySelectorAll('button');
+        const railEl = document.getElementById('rail');
+        const railBtns = railEl.querySelectorAll('button');
+        const btnPrev = document.getElementById('btnPrev');
+        const btnNext = document.getElementById('btnNext');
+        const thumbImg = document.getElementById('thumbImg');
+        const nameLn = document.getElementById('nameLn');
+        const priceLn = document.getElementById('priceLn');
+        const colorLn = document.getElementById('colorLn');
+        const colorDots = document.getElementById('colorDots');
+        const sizeChips = document.getElementById('sizeChips');
+        const curEl = document.getElementById('cur');
+        const railFavBtn = document.getElementById('railFavBtn');
+        const favBadge = document.getElementById('favBadge');
+        const favPanel = document.getElementById('favPanel');
+        const favCount = document.getElementById('favCount');
+        const favClose = document.getElementById('favClose');
+        const favBody = document.getElementById('favBody');
+
+        // Favorites state
+        const favorites = new Set();
+        try {
+          const savedFavs = localStorage.getItem('virtualfit_favs');
+          if (savedFavs) {
+            JSON.parse(savedFavs).forEach(id => favorites.add(Number(id)));
+          }
+        } catch (_) {}
+
+        function saveFavorites() {
+          try {
+            localStorage.setItem('virtualfit_favs', JSON.stringify([...favorites]));
+          } catch (_) {}
+          updateFavoritesUI();
+        }
+
+        function toggleFavorite(itemIdx) {
+          if (favorites.has(itemIdx)) {
+            favorites.delete(itemIdx);
+          } else {
+            favorites.add(itemIdx);
+          }
+          saveFavorites();
+        }
+
+        function updateFavoritesUI() {
+          // Update all card heart buttons
+          cardEls.forEach((card, i) => {
+            const itmIdx = i % 5;
+            const btn = card.querySelector('.card-fav-btn');
+            if (btn) {
+              if (favorites.has(itmIdx)) {
+                btn.classList.add('is-fav');
+              } else {
+                btn.classList.remove('is-fav');
+              }
+            }
+          });
+
+          // Update rail badge
+          favBadge.textContent = favorites.size;
+          if (favorites.size > 0) {
+            favBadge.classList.add('show');
+          } else {
+            favBadge.classList.remove('show');
+          }
+
+          // Update Favorites panel body
+          favCount.textContent = `${favorites.size} ${favorites.size === 1 ? 'item' : 'items'}`;
+          favBody.innerHTML = '';
+
+          if (favorites.size === 0) {
+            favBody.innerHTML = `
+              <div class="fav-empty">
+                <div class="fav-empty-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                  </svg>
+                </div>
+                <div class="fav-empty-text">No liked garments yet. Tap the heart on any card in the arc to save your favorites.</div>
+              </div>
+            `;
+          } else {
+            [...favorites].forEach(idx => {
+              const itm = ITEMS[idx];
+              const row = document.createElement('div');
+              row.className = 'fav-item';
+              row.innerHTML = `
+                <div class="fav-item-thumb">
+                  <div class="fav-item-img" style="background-position:${itm.g[0]}% ${itm.g[1]}%;"></div>
+                </div>
+                <div class="fav-item-info">
+                  <span class="fav-item-name">${itm.n}</span>
+                  <span class="fav-item-price">$${itm.p}</span>
+                </div>
+                <div class="fav-item-actions">
+                  <button class="fav-try-btn" data-idx="${idx}" title="Try on this garment">Try On</button>
+                  <button class="fav-del-btn" data-idx="${idx}" title="Remove from favorites" aria-label="Remove">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="#ff335c" stroke="#ff335c" stroke-width="2">
+                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                    </svg>
+                  </button>
+                </div>
+              `;
+
+              row.querySelector('.fav-try-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const currentSettled = ((Math.round(pos) % 5) + 5) % 5;
+                const diff = ((idx - currentSettled + 2) % 5 + 5) % 5 - 2;
+                target = Math.round(pos) + diff;
+              });
+
+              row.querySelector('.fav-del-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleFavorite(idx);
+              });
+
+              favBody.appendChild(row);
+            });
+          }
+        }
+
+        let isFavOpen = false;
+        function setFavoritesOpen(open) {
+          isFavOpen = open;
+          if (open) {
+            favPanel.classList.add('open');
+            favPanel.setAttribute('aria-hidden', 'false');
+            railFavBtn.classList.add('active');
+            updateFavoritesUI();
+          } else {
+            favPanel.classList.remove('open');
+            favPanel.setAttribute('aria-hidden', 'true');
+            railFavBtn.classList.remove('active');
+            const topsBtn = railEl.querySelector('button[title="Tops"]') || railBtns[0];
+            if (topsBtn) topsBtn.classList.add('active');
+          }
+        }
+
+        // State variables
+        let pos = 0;
+        let target = 0;
+        let outfitShown = -1;
+        let intro = reducedMotion ? 1 : 0;
+        let ie = reducedMotion ? 1 : 0;
+        let sx = 0, sy = 0;
+        let targetSx = 0, targetSy = 0;
+        let curX = window.innerWidth / 2;
+        let curY = window.innerHeight / 2;
+        let targetCurX = curX, targetCurY = curY;
+        let isDragging = false;
+        let startX = 0, startDownX = 0, startDownY = 0, p0 = 0, lastX = 0, lastTime = 0, flick = 0;
+        let wheelDelta = 0, lastWheelTime = 0;
+        let activeColorIndex = 0;
+
+        // Create 10 cards (2 loops of 5 items)
+        const cardEls = [];
+        for (let i = 0; i < 10; i++) {
+          const itemIdx = i % 5;
+          const item = ITEMS[itemIdx];
+          const card = document.createElement('div');
+          card.className = 'card glass';
+          card.dataset.index = i;
+          card.innerHTML = `
+            <div class="g" style="background-position:${item.g[0]}% ${item.g[1]}%;"></div>
+            <button class="card-fav-btn ${favorites.has(itemIdx) ? 'is-fav' : ''}" title="Favorite" aria-label="Favorite ${item.n}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+              </svg>
+            </button>
+            <div class="name">${item.n}</div>
+            <div class="price">$${item.p}</div>
+            <div class="sheen"></div>
+          `;
+          arcEl.appendChild(card);
+          cardEls.push(card);
+
+          // Favorite button click
+          const favBtn = card.querySelector('.card-fav-btn');
+          favBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+          favBtn.addEventListener('pointerup', (e) => e.stopPropagation());
+          favBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleFavorite(itemIdx);
+          });
+
+          // Card hover sheen
+          card.addEventListener('pointerenter', () => {
+            if (reducedMotion) return;
+            const sheenEl = card.querySelector('.sheen');
+            sheenEl.animate([
+              { transform: 'translateX(-160%)' },
+              { transform: 'translateX(160%)' }
+            ], {
+              duration: 1000,
+              easing: 'cubic-bezier(.2,.8,.2,1)'
+            });
+          });
+
+          // Card click
+          card.addEventListener('pointerup', (e) => {
+            if (Math.hypot(e.clientX - startDownX, e.clientY - startDownY) < 6) {
+              const u = ((i - Math.round(pos) + 5) % 10 + 10) % 10 - 5;
+              target = Math.round(pos) + u;
+            }
+          });
+        }
+
+        // Initialize favorites UI
+        updateFavoritesUI();
+
+        // Card width calculation
+        function updateCW() {
+          const W = window.innerWidth;
+          const H = window.innerHeight;
+          let cw;
+          if (W <= 767) {
+            cw = Math.min(W * 0.30, 170);
+          } else {
+            cw = Math.min(W * 0.148, H * 0.33);
+          }
+          document.documentElement.style.setProperty('--CW', `${cw}px`);
+          return cw;
+        }
+        updateCW();
+        window.addEventListener('resize', () => {
+          updateCW();
+          updateTabPill(false);
+        });
+
+        // Tabs sliding pill
+        function updateTabPill(animate = true) {
+          const activeBtn = tabsEl.querySelector('button.active') || tabBtns[0];
+          if (!activeBtn) return;
+          tabPill.style.transition = animate && !reducedMotion ? 'transform .6s var(--ease), width .6s var(--ease)' : 'none';
+          tabPill.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+          tabPill.style.width = `${activeBtn.offsetWidth}px`;
+        }
+        setTimeout(() => updateTabPill(false), 50);
+
+        tabBtns.forEach((btn, idx) => {
+          btn.addEventListener('click', () => {
+            tabBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateTabPill(true);
+            target += 5;
+          });
+        });
+
+        // Rail buttons
+        railFavBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setFavoritesOpen(!isFavOpen);
+        });
+
+        favClose.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setFavoritesOpen(false);
+        });
+
+        railBtns.forEach(btn => {
+          if (btn !== railFavBtn) {
+            btn.addEventListener('click', () => {
+              railBtns.forEach(b => b.classList.remove('active'));
+              btn.classList.add('active');
+              if (isFavOpen) setFavoritesOpen(false);
+            });
+          }
+        });
+
+        // Close favorites on clicking outside
+        window.addEventListener('pointerdown', (e) => {
+          if (isFavOpen && !favPanel.contains(e.target) && !railFavBtn.contains(e.target)) {
+            setFavoritesOpen(false);
+          }
+        });
+
+        // Rolling text helper in .ln masks (620ms cubic-bezier(.2,.8,.2,1))
+        function rollText(container, newText) {
+          if (reducedMotion) {
+            container.textContent = newText;
+            return;
+          }
+          const oldChild = container.firstElementChild;
+          if (!oldChild) {
+            container.innerHTML = `<span style="display:block;transform:translateY(0)">${newText}</span>`;
+            return;
+          }
+          if (oldChild.textContent === newText) return;
+
+          const newChild = document.createElement('span');
+          newChild.style.display = 'block';
+          newChild.style.position = 'absolute';
+          newChild.style.left = '0';
+          newChild.style.top = '0';
+          newChild.style.width = '100%';
+          newChild.style.transform = 'translateY(110%)';
+          newChild.textContent = newText;
+          container.appendChild(newChild);
+
+          const animOpts = {
+            duration: 620,
+            easing: 'cubic-bezier(.2,.8,.2,1)',
+            fill: 'forwards'
+          };
+
+          oldChild.animate([
+            { transform: 'translateY(0%)' },
+            { transform: 'translateY(-110%)' }
+          ], animOpts);
+
+          const a2 = newChild.animate([
+            { transform: 'translateY(110%)' },
+            { transform: 'translateY(0%)' }
+          ], animOpts);
+
+          a2.onfinish = () => {
+            oldChild.remove();
+            newChild.style.position = 'relative';
+            newChild.style.transform = 'none';
+          };
+        }
+
+        // Buy card updates
+        function updateBuyCard(item) {
+          rollText(nameLn, item.n);
+          rollText(priceLn, `$${item.p}`);
+
+          // Thumbnail update with jump & animation
+          thumbImg.style.backgroundPosition = `${item.g[0]}% ${item.g[1]}%`;
+          if (!reducedMotion) {
+            thumbImg.animate([
+              { transform: 'translateY(70%) scale(0.8)' },
+              { transform: 'translateY(0%) scale(1)' }
+            ], {
+              duration: 650,
+              easing: 'cubic-bezier(.2,.8,.2,1)',
+              fill: 'forwards'
+            });
+          }
+
+          // Colour dots
+          activeColorIndex = 0;
+          colorDots.innerHTML = '';
+          item.c.forEach(([cName, cHex], cIdx) => {
+            const dot = document.createElement('button');
+            dot.className = `dot ${cIdx === 0 ? 'active' : ''}`;
+            dot.style.background = cHex;
+            dot.setAttribute('aria-label', cName);
+            dot.addEventListener('click', (e) => {
+              e.stopPropagation();
+              activeColorIndex = cIdx;
+              colorDots.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+              dot.classList.add('active');
+              rollText(colorLn, `Color · ${cName}`);
+            });
+            colorDots.appendChild(dot);
+          });
+          rollText(colorLn, `Color · ${item.c[0][0]}`);
+        }
+
+        // Size chips
+        sizeChips.querySelectorAll('.chip').forEach(chip => {
+          chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sizeChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+          });
+        });
+
+        // Share button with Web Share API
+        const shareBtn = document.getElementById('shareBtn');
+        const shareTextSpan = shareBtn.querySelector('.share-text');
+        let shareTimeout = null;
+
+        function showShareStatus(msg) {
+          if (shareTimeout) clearTimeout(shareTimeout);
+          shareBtn.classList.add('copied');
+          shareTextSpan.textContent = msg;
+          shareTimeout = setTimeout(() => {
+            shareBtn.classList.remove('copied');
+            shareTextSpan.textContent = 'Share';
+          }, 2000);
+        }
+
+        function copyShareFallback(shareData) {
+          const textToCopy = `${shareData.text} — ${shareData.url}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(() => {
+              showShareStatus('Copied!');
+            }).catch(() => {
+              showShareStatus('Link Copied!');
+            });
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = textToCopy;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand('copy');
+              showShareStatus('Copied!');
+            } catch (_) {
+              showShareStatus('Link Copied!');
+            }
+            document.body.removeChild(ta);
+          }
+        }
+
+        shareBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const currentIdx = outfitShown >= 0 ? outfitShown : 0;
+          const currentItem = ITEMS[currentIdx];
+          const shareData = {
+            title: `VirtualFit · ${currentItem.n}`,
+            text: `Check out ${currentItem.n} ($${currentItem.p}) on VirtualFit Spatial Try-On`,
+            url: window.location.href
+          };
+
+          if (navigator.share) {
+            try {
+              await navigator.share(shareData);
+              showShareStatus('Shared!');
+            } catch (err) {
+              if (err && err.name !== 'AbortError') {
+                copyShareFallback(shareData);
+              }
+            }
+          } else {
+            copyShareFallback(shareData);
+          }
+        });
+
+        // Try-on scan animations
+        let clipAnim = null, gridAnim = null, scanAnim = null, settleAnim = null;
+        function runTryOn(idx) {
+          outfitShown = idx;
+          const item = ITEMS[idx];
+          updateBuyCard(item);
+
+          if (reducedMotion) {
+            mCur.style.backgroundPosition = `${item.m}% 100%`;
+            mCur.style.opacity = '1';
+            return;
+          }
+
+          if (clipAnim) clipAnim.cancel();
+          if (gridAnim) gridAnim.cancel();
+          if (scanAnim) scanAnim.cancel();
+          if (settleAnim) settleAnim.cancel();
+
+          mNext.style.backgroundPosition = `${item.m}% 100%`;
+
+          clipAnim = mNext.animate([
+            { clipPath: 'inset(0 0 100% 0)' },
+            { clipPath: 'inset(0 0 0% 0)' }
+          ], {
+            duration: 950,
+            easing: 'cubic-bezier(.65,0,.35,1)',
+            fill: 'forwards'
+          });
+
+          gridAnim = grid.animate([
+            { clipPath: 'inset(0 0 100% 0)', offset: 0 },
+            { clipPath: 'inset(0 0 0 0)', offset: 0.5 },
+            { clipPath: 'inset(100% 0 0 0)', offset: 1 }
+          ], {
+            duration: 1092,
+            easing: 'cubic-bezier(.65,0,.35,1)',
+            fill: 'forwards'
+          });
+
+          scanAnim = scan.animate([
+            { top: '0%', transform: 'scaleX(0.2)', opacity: 0, offset: 0 },
+            { top: '6%', transform: 'scaleX(1)', opacity: 1, offset: 0.08 },
+            { top: '94%', transform: 'scaleX(1)', opacity: 1, offset: 0.92 },
+            { top: '100%', transform: 'scaleX(0.2)', opacity: 0, offset: 1 }
+          ], {
+            duration: 950,
+            easing: 'cubic-bezier(.65,0,.35,1)',
+            fill: 'forwards'
+          });
+
+          settleAnim = mNext.animate([
+            { transform: 'scale(1.012)' },
+            { transform: 'scale(1)' }
+          ], {
+            duration: 1250,
+            easing: 'ease-out',
+            fill: 'forwards'
+          });
+
+          clipAnim.onfinish = () => {
+            mCur.style.backgroundPosition = `${item.m}% 100%`;
+            mCur.style.opacity = '1';
+            mNext.style.clipPath = 'inset(0 0 100% 0)';
+            if (scanAnim) scanAnim.cancel();
+            if (gridAnim) gridAnim.cancel();
+            if (settleAnim) settleAnim.cancel();
+          };
+        }
+
+        // Horizontal placement interpolation xAt(a)
+        function xAt(a, W, XS) {
+          const i0 = Math.min(Math.floor(a), 4);
+          const f = a - i0;
+          const y0 = XS[i0];
+          const y1 = XS[Math.min(i0 + 1, 5)];
+          const val = y0 + (y1 - y0) * Math.min(1, Math.max(0, f));
+          return val * W;
+        }
+
+        // Input Handlers
+        // Drag on stage
+        stageEl.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          startX = e.clientX;
+          startDownX = e.clientX;
+          startDownY = e.clientY;
+          lastX = e.clientX;
+          lastTime = performance.now();
+          p0 = pos;
+          flick = 0;
+          curEl.classList.add('down');
+          try {
+            stageEl.setPointerCapture(e.pointerId);
+          } catch (_) {}
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          targetCurX = e.clientX;
+          targetCurY = e.clientY;
+          const W = window.innerWidth;
+          const H = window.innerHeight;
+          targetSx = (e.clientX / W) - 0.5;
+          targetSy = (e.clientY / H) - 0.5;
+
+          if (isDragging) {
+            const dx = e.clientX - startX;
+            const isMobile = W <= 767;
+            const XS = isMobile ? XS_MOBILE : XS_DESKTOP;
+            pos = p0 - dx / (XS[1] * W);
+            const now = performance.now();
+            const dt = now - lastTime;
+            if (dt > 8) {
+              flick = (e.clientX - lastX) / dt;
+              lastX = e.clientX;
+              lastTime = now;
+            }
+          }
+
+          // Cursor hover classification
+          curEl.classList.remove('try', 'drag', 'btn');
+          if (isDragging) {
+            curEl.classList.add('drag');
+          } else {
+            const targetElem = document.elementFromPoint(e.clientX, e.clientY);
+            if (targetElem) {
+              if (targetElem.closest('button') || targetElem.closest('.chip') || targetElem.closest('.dot')) {
+                curEl.classList.add('btn');
+              } else if (targetElem.closest('.card')) {
+                curEl.classList.add('try');
+              } else {
+                curEl.classList.add('drag');
+              }
+            } else {
+              curEl.classList.add('drag');
+            }
+          }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (isDragging) {
+            isDragging = false;
+            curEl.classList.remove('down');
+            try {
+              if (stageEl.hasPointerCapture(e.pointerId)) {
+                stageEl.releasePointerCapture(e.pointerId);
+              }
+            } catch (_) {}
+            target = Math.round(pos - flick * 3.2);
+          }
+        });
+
+        window.addEventListener('pointercancel', (e) => {
+          if (isDragging) {
+            isDragging = false;
+            curEl.classList.remove('down');
+            try {
+              if (stageEl.hasPointerCapture(e.pointerId)) {
+                stageEl.releasePointerCapture(e.pointerId);
+              }
+            } catch (_) {}
+            target = Math.round(pos);
+          }
+        });
+
+        // Wheel navigation (horizontal or vertical delta >= 60, min 260ms between steps)
+        window.addEventListener('wheel', (e) => {
+          const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+          wheelDelta += delta;
+          const now = performance.now();
+          if (Math.abs(wheelDelta) >= 60 && now - lastWheelTime >= 260) {
+            target += Math.sign(wheelDelta);
+            wheelDelta = 0;
+            lastWheelTime = now;
+          }
+        }, { passive: true });
+
+        // Keys & buttons
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft') {
+            target -= 1;
+          } else if (e.key === 'ArrowRight') {
+            target += 1;
+          }
+        });
+        btnPrev.addEventListener('click', () => { target -= 1; });
+        btnNext.addEventListener('click', () => { target += 1; });
+
+        // Animation Loop
+        let startTime = performance.now();
+        function loop(now) {
+          const t = (now - startTime) * 0.001;
+          const W = window.innerWidth;
+          const H = window.innerHeight;
+          const isMobile = W <= 767;
+          const XS = isMobile ? XS_MOBILE : XS_DESKTOP;
+
+          // Intro ease
+          if (!reducedMotion && intro < 1) {
+            intro = Math.min(1, intro + 0.012);
+            ie = 1 - Math.pow(1 - intro, 3);
+          } else {
+            intro = 1;
+            ie = 1;
+          }
+
+          // Position spring
+          if (reducedMotion) {
+            pos = target;
+          } else if (!isDragging) {
+            pos += (target - pos) * 0.11;
+          }
+
+          // Cursor follow
+          curX += (targetCurX - curX) * 0.22;
+          curY += (targetCurY - curY) * 0.22;
+          curEl.style.transform = `translate3d(${curX}px, ${curY}px, 0)`;
+
+          // Parallax smoothing
+          sx += (targetSx - sx) * 0.06;
+          sy += (targetSy - sy) * 0.06;
+
+          // Parallax on room
+          roomEl.style.transform = `translate3d(${-sx * 22}px, ${-sy * 14}px, 0) scale(${1.08 - 0.03 * ie})`;
+
+          // Parallax & letter rise on ghost FIT
+          ghostEl.style.transform = `translate(calc(-50% - ${sx * 40}px), ${-sy * 16}px)`;
+          gSpans.forEach((span, i) => {
+            const riseY = (1 - ie) * (60 + 30 * i);
+            span.style.transform = `translateY(${riseY}px)`;
+          });
+
+          // Cards calculation
+          for (let i = 0; i < 10; i++) {
+            const card = cardEls[i];
+            const u = ((i - pos + 5) % 10 + 10) % 10 - 5;
+            const a = Math.abs(u);
+            const sg = Math.sign(u) || 1;
+
+            const x = sg * xAt(a, W, XS) * ie;
+
+            let s, z, ry, blur, opacity;
+            if (a < 1) {
+              s = 0.55 + 0.45 * a;
+              z = -260 * (1 - a);
+              opacity = a;
+              ry = -sg * 16 * a;
+              blur = 0;
+            } else {
+              s = 1 / (1 + 0.3 * Math.pow(a - 1, 1.15));
+              z = -110 * (a - 1);
+              ry = -sg * (16 + 9 * Math.min(2, a - 1));
+              blur = Math.max(0, a - 1.6) * 2.4;
+              opacity = 1;
+            }
+
+            if (a > 3.4) {
+              opacity = Math.max(0, 1 - (a - 3.4) / 0.8);
+            }
+
+            const bob = reducedMotion ? 0 : Math.sin(t * 1.1 + CARD_SEEDS[i]) * H * 0.006 * Math.min(1, a);
+            const y = bob - (1 - s) * H * 0.04;
+
+            ry += sx * 10;
+            const rx = -sy * 6;
+            const scale = s * (0.6 + 0.4 * ie);
+
+            const zIndex = a < 1 ? 1 : Math.round(100 - 10 * a);
+            const finalOpacity = opacity * ie;
+
+            if (finalOpacity < 0.01) {
+              card.style.display = 'none';
+            } else {
+              card.style.display = 'block';
+              card.style.opacity = finalOpacity.toFixed(3);
+              card.style.zIndex = zIndex;
+              card.style.filter = blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none';
+              card.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) perspective(1300px) translateZ(${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+            }
+          }
+
+          // Settle trigger
+          if (Math.abs(target - pos) < 0.02 && !isDragging) {
+            const settledIdx = ((Math.round(target) % 5) + 5) % 5;
+            if (settledIdx !== outfitShown) {
+              runTryOn(settledIdx);
+            }
+          }
+
+          requestAnimationFrame(loop);
+        }
+
+        // Trigger initial try-on and start loop
+        runTryOn(0);
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
